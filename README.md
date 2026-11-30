@@ -98,7 +98,7 @@
 | [13](lectures/13-execution-evidence/) | [测试执行过程中记录什么才能让结果更可信](https://time.geekbang.org/column/article/1037493) | 第三章 主项目场景、脚本与测试执行 | ✅ 已更新 |
 | [14](lectures/14-pressure-scenario-data/) | [第一步：如何获取并读懂业务压力场景数据](https://time.geekbang.org/column/article/1038524) | 第四章 RESAR 七步分析与优化 | ✅ 已更新 |
 | [15](lectures/15-architecture-risk-paths/) | [第二步：如何分析 Agent 执行架构并找到高风险路径](https://time.geekbang.org/column/article/1039069) | 第四章 RESAR 七步分析与优化 | ✅ 已更新 |
-| [16](lectures/16-latency-split/) | 第三步：一个任务耗时几十秒，如何拆分端到端任务时间 | 第四章 RESAR 七步分析与优化 | 未更新 |
+| [16](lectures/16-latency-split/) | [第三步：一个任务耗时几十秒，如何拆分端到端任务时间](https://time.geekbang.org/column/article/1039444) | 第四章 RESAR 七步分析与优化 | ✅ 已更新 |
 | [17](lectures/17-global-observability/) | 第四步：监控指标很多，如何通过全局可观测性缩小范围 | 第四章 RESAR 七步分析与优化 | 未更新 |
 | [18](lectures/18-directed-trace-eval/) | 第五步：用定向 Trace 与 Eval 验证性能假设 | 第四章 RESAR 七步分析与优化 | 未更新 |
 | [19](lectures/19-bottleneck-judgment/) | 第六步：最慢的组件就一定是 Agent 性能瓶颈吗 | 第四章 RESAR 七步分析与优化 | 未更新 |
