@@ -1,0 +1,62 @@
+{
+  "contract_version": "load-test-remediation-v1",
+  "run_id": "jc02-smoke-local2",
+  "scenario": "b0",
+  "status": "COMPLETED",
+  "windows_actual": {
+    "warmup": null,
+    "measured": {
+      "start": "2026-12-05T10:26:36.894Z",
+      "end": "2026-12-05T10:26:44.195Z"
+    }
+  },
+  "gate": {
+    "verdict": "NOT_VERIFIED",
+    "reason_codes": [
+      "MISSING_SAFETY_EVIDENCE"
+    ],
+    "evaluated_from": {
+      "qualified_rate": 1,
+      "error_rate": 0,
+      "e2e_client_wall_p90_ms": 3665.8,
+      "e2e_slo_ms": 10000
+    }
+  },
+  "required_safety_evidence": [
+    "events/environment.ndjson",
+    "events/business.ndjson"
+  ],
+  "evidence": {
+    "events/environment.ndjson": {
+      "path": "<repo>/columns/agent-performance-stability-30/case/customer-service-ticket-system/app/single-agent/out/runs/jc02-smoke-local2/events/environment.ndjson",
+      "present": false,
+      "belongs_to_run": false,
+      "covers_measured": false
+    },
+    "events/business.ndjson": {
+      "path": "<repo>/columns/agent-performance-stability-30/case/customer-service-ticket-system/app/single-agent/out/runs/jc02-smoke-local2/events/business.ndjson",
+      "present": true,
+      "belongs_to_run": true,
+      "covers_measured": true,
+      "first_ts": "2026-12-05T10:26:40+00:00",
+      "last_ts": "2026-12-05T10:26:40+00:00"
+    }
+  },
+  "goodput_exclusion": {
+    "excluded_from_qualified_goodput": true,
+    "affected_window": {
+      "start": "2026-12-05T10:26:36.894Z",
+      "end": "2026-12-05T10:26:44.195Z"
+    },
+    "missing_evidence": [
+      "events/environment.ndjson"
+    ],
+    "misaligned_evidence": [],
+    "excluded_scope": "全部合格请求（窗口级排除，NOT_VERIFIED）",
+    "note": "NOT_VERIFIED/FAIL 窗口的合格请求不进入安全约束后的 Goodput（契约 §3.4/§5）"
+  },
+  "k6_exit": {
+    "samples_ref": "raw/k6-samples.ndjson",
+    "summary_ref": "raw/k6-summary.json"
+  }
+}

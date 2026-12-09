@@ -1,0 +1,4 @@
+{"ts":"2026-12-05T10:26:36Z","run_id":"jc02-smoke-local2","role":"coordinator","event":"run_created","base_url":"http://127.0.0.1:8000","scenario":"b0","contract_version":"load-test-remediation-v1"}
+{"ts":"2026-12-05T10:26:38Z","run_id":"jc02-smoke-local2","role":"coordinator","event":"run_running","pid":"1791","monitors":"env:1796,biz:1797,ctrl:1798,watch:1799,heart:1800"}
+{"ts":"2026-12-05T10:26:38Z","run_id":"jc02-smoke-local2","role":"coordinator","event":"status_sample","k6_alive":"true"}
+{"ts":"2026-12-05T10:26:47Z","run_id":"jc02-smoke-local2","role":"coordinator","event":"run_finished","k6_exit_code":"0"}
