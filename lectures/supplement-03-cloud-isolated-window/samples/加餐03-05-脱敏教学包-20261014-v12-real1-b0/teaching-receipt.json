@@ -1,0 +1,47 @@
+{
+  "receipt_type": "teaching-pack-receipt-v1",
+  "source_run_id": "20261014-v12-real1-b0",
+  "source_archive_verified": {
+    "verify_evidence": "checks=48 failures=0 PASS",
+    "pt_handoff_check": "PASS",
+    "verified_date": "2026-12-05"
+  },
+  "sanitization_applied": [
+    "隐藏云端内网/公网 IP 与登录用户名",
+    "隐藏控制机绝对目录路径（替换为 <lab-artifact-root>）",
+    "移除公开版中的内部文件相对路径指路",
+    "重新计算脱敏教学包逐文件 SHA-256（见 teaching-pack.sha256）"
+  ],
+  "files": [
+    {
+      "file": "window-summary.json",
+      "bytes": 2137,
+      "sha256": "60612a2f4a4d3f7cbbdaed9a16d24ff79bfee5383150fefa78476aae9758f8eb"
+    },
+    {
+      "file": "run-sanitized.json",
+      "bytes": 1730,
+      "sha256": "41cd3af318f1d92e86c3268131ae552abfc0ceaf85a80f8425554f8a9d7dd520"
+    },
+    {
+      "file": "manifest-sanitized.json",
+      "bytes": 3795,
+      "sha256": "9f58a36bade8ed916ce2ad6e3852a10696025e06a80005f0911021c4b455af09"
+    },
+    {
+      "file": "samples-head-sanitized.ndjson",
+      "bytes": 5724,
+      "sha256": "67e26ba0dece8e4a2cd48c01218c5b31fe9b5d744f4b1f3b4b1fa39703580022"
+    },
+    {
+      "file": "query-conditions.json",
+      "bytes": 1006,
+      "sha256": "2a1db80710914c8a1b60d007dd03c3f2ebbe4205ebe3c9aee97509a1b02b45b3"
+    }
+  ],
+  "known_gaps": [
+    "历史云端轮 20261014-v12-real1-b0 证据包不含同窗 Loki 原始返回；跨源日志结论应记为 NOT_VERIFIED",
+    "证据包仅含 samples-head 样本头与聚合件，不支持逐笔重算合格率",
+    "run-sanitized.json 中 covers_measured=true 仅代表时间范围有交集（environment.ndjson last_ts=12:11:11Z 早于 measured.end 12:11:19.205Z 约 8.2 秒）"
+  ]
+}

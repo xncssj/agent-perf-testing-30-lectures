@@ -1,0 +1,94 @@
+{
+  "observation": {
+    "langfuse_enabled": true
+  },
+  "contract_version": "load-test-remediation-v1",
+  "run_id": "20261014-v12-real1-b0",
+  "scenario": "b0",
+  "mode": "baseline",
+  "baseline_commit": "2415c514fba464ad1f88d55fc18445bc52713334",
+  "started_at": "2026-10-14T12:07:24Z",
+  "target": {
+    "base_url": "http://sut-agent.internal:8000",
+    "stage": "1",
+    "gateway_url": "<gateway-internal-url>",
+    "gateway_origin": "<gateway-public-origin>",
+    "gateway_username": "<gateway-user>"
+  },
+  "process": {
+    "k6_pid_file": "process/k6.pid",
+    "stop_confirmation_file": "process/k6-stop.json"
+  },
+  "windows": {
+    "warmup": {
+      "planned_iterations": 3
+    },
+    "warmup_seconds": 0,
+    "note": "planned structure only; actual ISO windows are recorded by k6 boundary gauges into raw/k6-summary.json and aggregated in summary/run.json"
+  },
+  "thresholds": {
+    "qualified_rate_min": 0.9,
+    "error_rate_max": 0.005,
+    "e2e_slo_ms": 20000.0
+  },
+  "required_safety_evidence": [
+    "events/environment.ndjson",
+    "events/business.ndjson"
+  ],
+  "parameters": {
+    "k6_extra_args": "-e ITERS=33 -e RELAX_RESULT_TO_BUSINESS=1"
+  },
+  "artifact_root": "<lab-artifact-root>/20261014-v12-real1-b0",
+  "load_driver_sha256": {
+    "testing/k6-suite/orchestrator/run-isolated.sh": "bb81cec4c22bda47c841103a398e6f6583e13e8f44c1d6accea19d3309acfcd6",
+    "app/single-agent/tests/performance/k6/b0-baseline.js": "067ae5c7383bf137d12e98bb630e3d4369417caad6d5e58d179c67a780a6169c",
+    "testing/k6-suite/lib/api.js": "a01614dfbba9fc462349d356f7d88c236afc06257f468782200f2a40cc91dd07",
+    "testing/k6-suite/lib/board.js": "6ca93a515a08fe7bc7a69f8a82286cd992b79854e469f02d95cfa27be5b17e82",
+    "testing/k6-suite/lib/config.js": "97b63e3b9d735b4e0fdeb927a62f986008ba4cfe770639b98ba51319c7cc1053",
+    "testing/k6-suite/lib/contract.js": "b8cbd020ca64026d7065e6224470b6cb804e7d7359aa0b6adc05306052b89ace",
+    "testing/k6-suite/lib/fingerprint.js": "3df422b414ea31a1c3764ae7e83cc547019ce63b9de902f56ffa79bfd8f2986c",
+    "testing/k6-suite/lib/gateway-auth.js": "12fdfaf665dd215a7ae6bebe455126543a2218919218fa3bc244882673eb3e80",
+    "testing/k6-suite/lib/gateway-headers.js": "621f7b5036405cbdbffba47e605ab79ef2c258e9c824ef9d1c0974ce6c89d303",
+    "testing/k6-suite/lib/judge.js": "0c9d0931ed950a2e1526185d00b0987e3be0cf8e745a13806742df9d83abbb18",
+    "testing/k6-suite/lib/segments.js": "7e42b49134f961fcf3c6aad64afa4d529e4d450555fdad74591beda0de2797cb",
+    "testing/k6-suite/lib/summary.js": "8d4cb5f25789ca6279e2318fed7e8795397eb2e8eeb0c0aa9cd2762caab56d00"
+  },
+  "data": {
+    "profile_id": "reference",
+    "profile_manifest_artifact": "data-profile-manifest.json",
+    "profile_sha256": "734c2fef654b98a61c90cb75a046356caf7f7b95d30763116a503d735b253298",
+    "tickets_file": "fixed-stage1.json",
+    "tickets_sha256": "18010cfa1ca4f17e9b54229d8dc670440689e09b45806d235b15a190f3e8245b",
+    "rule_version": "agent-performance-rule-v1.1",
+    "mock_rule_version": "performance-v1.1",
+    "dataset_version": "v1.1",
+    "mix": "balanced",
+    "access": "uniform",
+    "physical_counts": {
+      "orders": 173,
+      "logistics": 158,
+      "knowledge": 10
+    },
+    "expected_rag_index_version": "d872c6e8",
+    "declared_file_fingerprints_verified": true,
+    "runtime_load_verified": false
+  },
+  "target_version": {
+    "fingerprint": "482ed0ffa2a09c17",
+    "provider": "openai",
+    "model": "deepseek-flash",
+    "mock_rule_version": "performance-v1.1",
+    "protocol_mode": {
+      "llm_provider": "openai",
+      "tool_calling_mode": "native",
+      "stream_mode": "real"
+    },
+    "effective_limits": {
+      "max_iterations": 10,
+      "max_tool_calls": 5,
+      "request_timeout_s": 30.0,
+      "tool_workers": 4,
+      "tool_queue_size": 16
+    }
+  }
+}

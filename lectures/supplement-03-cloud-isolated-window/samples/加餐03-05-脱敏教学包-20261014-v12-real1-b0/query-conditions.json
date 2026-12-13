@@ -1,0 +1,27 @@
+{
+  "run_id": "20261014-v12-real1-b0",
+  "stage": "stage1-single-agent",
+  "provider": "openai (deepseek-flash)",
+  "measured_window_utc": {
+    "start": "2026-10-14T12:07:44.942Z",
+    "end": "2026-10-14T12:11:19.205Z"
+  },
+  "thresholds": {
+    "qualified_rate_min": 0.9,
+    "error_rate_max": 0.005,
+    "e2e_slo_ms": 20000
+  },
+  "prometheus_range_query_template": {
+    "expr": "histogram_quantile(0.90, sum by (le) (rate(agent_e2e_latency_seconds_bucket{job=\"single-agent\"}[1m])))",
+    "start": "2026-10-14T12:07:44Z",
+    "end": "2026-10-14T12:11:20Z",
+    "step": "15s"
+  },
+  "loki_query_template": {
+    "expr": "{job=\"agent\"} |= \"<server_run_id>\"",
+    "start": "2026-10-14T12:07:44Z",
+    "end": "2026-10-14T12:11:20Z",
+    "historical_archive_status": "MISSING_IN_ARCHIVE",
+    "boundary_note": "20261014-v12-real1-b0 归档证据包不含同窗 Loki 原始返回；跨源日志结论必须登记为 NOT_VERIFIED，Loki 查询实操请改用加餐 04 的本机端到端样件。"
+  }
+}

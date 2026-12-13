@@ -1,0 +1,63 @@
+{
+  "contract_version": "load-test-remediation-v1",
+  "run_id": "20261014-v12-real1-b0",
+  "scenario": "b0",
+  "status": "COMPLETED",
+  "windows_actual": {
+    "warmup": {
+      "start": "2026-10-14T12:07:25.094Z",
+      "end": "2026-10-14T12:07:38.618Z"
+    },
+    "measured": {
+      "start": "2026-10-14T12:07:44.942Z",
+      "end": "2026-10-14T12:11:19.205Z"
+    }
+  },
+  "gate": {
+    "verdict": "PASS",
+    "reason_codes": [],
+    "evaluated_from": {
+      "qualified_rate": 0.9696969696969697,
+      "error_rate": 0,
+      "e2e_client_wall_p90_ms": 11278.2,
+      "e2e_slo_ms": 20000
+    }
+  },
+  "required_safety_evidence": [
+    "events/environment.ndjson",
+    "events/business.ndjson"
+  ],
+  "evidence": {
+    "events/environment.ndjson": {
+      "path": "<lab-artifact-root>/20261014-v12-real1-b0/events/environment.ndjson",
+      "present": true,
+      "belongs_to_run": true,
+      "covers_measured": true,
+      "first_ts": "2026-10-14T12:07:25+00:00",
+      "last_ts": "2026-10-14T12:11:11+00:00"
+    },
+    "events/business.ndjson": {
+      "path": "<lab-artifact-root>/20261014-v12-real1-b0/events/business.ndjson",
+      "present": true,
+      "belongs_to_run": true,
+      "covers_measured": true,
+      "first_ts": "2026-10-14T12:07:25+00:00",
+      "last_ts": "2026-10-14T12:11:16+00:00"
+    }
+  },
+  "goodput_exclusion": {
+    "excluded_from_qualified_goodput": false,
+    "affected_window": {
+      "start": "2026-10-14T12:07:44.942Z",
+      "end": "2026-10-14T12:11:19.205Z"
+    },
+    "missing_evidence": [],
+    "misaligned_evidence": [],
+    "excluded_scope": "无",
+    "note": "无排除"
+  },
+  "k6_exit": {
+    "samples_ref": "raw/k6-samples.ndjson",
+    "summary_ref": "raw/k6-summary.json"
+  }
+}

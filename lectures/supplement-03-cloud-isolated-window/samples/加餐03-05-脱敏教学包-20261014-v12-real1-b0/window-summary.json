@@ -1,0 +1,40 @@
+{
+  "schema_version": "pt-agent-handoff-v2",
+  "packet_id": "win-20261014-v12-real1-b0-001",
+  "campaign_id": "20261014-v12-real1",
+  "run_id": "20261014-v12-real1-b0",
+  "scenario_id": "20261014-v12-real1-b0",
+  "handoff_status": "ready",
+  "status_reasons": [],
+  "measured_window": {
+    "start": "2026-10-14T12:07:44.942Z",
+    "end": "2026-10-14T12:11:19.205Z"
+  },
+  "environment_fingerprint": "482ed0ffa2a09c17",
+  "dataset_fingerprint": "v1.1/reference/uniform/seed42",
+  "provider": "openai",
+  "streaming_mode": "非流式 k6 口径",
+  "gate": {
+    "verdict": "PASS",
+    "reason_codes": [],
+    "source_path": "run.json"
+  },
+  "contamination": {
+    "detected": false,
+    "notes": [
+      "Langfuse 上报开启（observation.langfuse_enabled=true，B7 受染范围限定）；真实模型 trace 全量留档（S5 价值高于 Mock 轮）"
+    ]
+  },
+  "monitoring_gaps": [],
+  "window_notes": [
+    "真实模型战役（DeepSeek deepseek-flash 官方 API）；场景：b0 基准（VUS=1/ITERS=33/WARMUP=3）",
+    "判定读数：qualified_rate=0.9696969696969697, error_rate=0, e2e_p90=11278.2ms（SLO 20000）"
+  ],
+  "limitations": [
+    "真实模型新口径（换模型即新口径红线）：与 v11formal 系列读数不直接比较；Token 逐位全等等价直证不适用；对照仅结构性（合格率/错误率/相对形态）",
+    "判定口径三变更（2026-10-14 晚拍板登记）：SLO 20000ms（--caliber-env 注入）/ result_ok 回退业务完成级（RELAX_RESULT_TO_BUSINESS=1，口径 B；关键词命中率单列观测，judgements 带 result_caliber=business-fallback）/ 计价 0.00205 元每千 token（低谷档混合单价）",
+    "聚合指纹 482ed0ffa2a09c17 系配置层折入（model=deepseek-flash/provider=openai），35 项源文件哈希与 mock 基线逐字节相等（源码零改动，DV-R1 判性完成）",
+    "DeepSeek API 为外部输入属性：限流/波动属 API 侧，异常窗归因须区分 SUT 侧与 API 侧（DV-R6）"
+  ],
+  "sanitized_for": "加餐03与加餐05共用脱敏教学包（保留门禁与证据口径，隐藏环境地址与内部目录）"
+}
