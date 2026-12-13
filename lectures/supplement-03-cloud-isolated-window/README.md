@@ -9,6 +9,7 @@
 | 参考 | 用途 |
 |---|---|
 | [加餐 03 云端隔离窗口速查卡](references/加餐03-云端隔离窗口速查卡.md) | 四机规格、Terraform 三层资源、`lab.sh` 十三命令与重建恢复顺序 |
+| [云端脚本入口说明](references/cloud-scripts-entry.md) | 五个云端执行脚本的职责、输入输出、编排链路与公开边界 |
 
 ## 加餐 03 / 05 共用脱敏教学包
 
@@ -30,6 +31,7 @@
 |---|---|
 | [压测前检查清单](../10-plan-data-environment/references/pre-test-checklist.md) | 开窗逐项核对 |
 | [三态门禁聚合与缺失证据拦截脚本](../../case/customer-service-ticket-system/testing/k6-suite/orchestrator/verify-run.py) | 运行摘要三态校验 |
+| [证据包静态校验脚本](../../case/customer-service-ticket-system/testing/k6-suite/orchestrator/verify-evidence.py) | 证据包清单、哈希、样本与导航引用校验 |
 | [非流式隔离压测编排入口脚本](../../case/customer-service-ticket-system/testing/k6-suite/orchestrator/run-isolated.sh) | 隔离压测编排入口 |
 | [云端受控执行与结果回传入口说明](../25-minimum-tool-combination/references/lab-window-entry.md) | 云端生命周期管理职责与入口 |
 
