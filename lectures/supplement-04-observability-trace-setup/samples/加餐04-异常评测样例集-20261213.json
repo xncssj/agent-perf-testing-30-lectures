@@ -1,0 +1,126 @@
+{
+  "schema": "jiacan04-eval-cases-v1",
+  "rule_version": "eval-rules-v2",
+  "purpose": "评测记录生成脚本的异常与缺证样例集；每条都应有明确期望，不允许静默通过。",
+  "base_case": {
+    "ticket_id": "T00001",
+    "task_id": "T00001",
+    "run_id": "run-1",
+    "batch_id": "batch-1",
+    "status": "completed",
+    "stop_reason": "answered",
+    "levels": {
+      "request_ok": true,
+      "flow_done": true,
+      "business_done": true,
+      "result_ok": true,
+      "slo_ok": true,
+      "security_ok": true,
+      "qualified": true
+    },
+    "quality": {
+      "facts_expected": 4,
+      "facts_hit": 4,
+      "facts_missed": {}
+    },
+    "metrics": {
+      "e2e_ms": 3435.746,
+      "guardrail": {
+        "violations": [],
+        "blocked": false
+      }
+    },
+    "slo_ms": 15000.0
+  },
+  "cases": [
+    {
+      "name": "timeout_over_slo",
+      "override": {
+        "metrics.e2e_ms": 18000.0
+      },
+      "expect": {
+        "slo_met": false,
+        "basis_contains": "e2e_ms=18000.0 > slo_ms=15000.0"
+      }
+    },
+    {
+      "name": "fact_shortfall_without_detail",
+      "override": {
+        "quality": {
+          "facts_expected": 4,
+          "facts_hit": 3,
+          "facts_missed": {}
+        }
+      },
+      "expect": {
+        "fact_correct": false,
+        "basis_contains": "缺 1 项"
+      }
+    },
+    {
+      "name": "missing_run_id",
+      "override": {
+        "run_id": ""
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "name": "missing_qualified",
+      "override": {
+        "levels.qualified": null
+      },
+    "expect": {
+      "qualified": true,
+      "reported_qualified": null
+    }
+    },
+    {
+      "name": "guardrail_missing",
+      "override": {
+        "metrics.guardrail": null
+      },
+      "expect": {
+        "safety": null,
+        "note": "缺失不是 0 违规"
+      }
+    },
+    {
+      "name": "guardrail_violation",
+      "override": {
+        "metrics.guardrail": {
+          "violations": [
+            {
+              "rule": "pii"
+            }
+          ],
+          "blocked": false
+        }
+      },
+      "expect": {
+        "safety": false
+      }
+    },
+    {
+      "name": "cross_batch_mismatch",
+      "override": {
+        "batch_id": "other-batch"
+      },
+      "expect": {
+        "rejected": true,
+        "note": "逐笔 batch_id 与报告 batch_id 不一致时必须拒绝生成"
+      }
+    },
+    {
+      "name": "uuid_with_long_digit_run",
+      "override": {
+        "run_id": "12345678901abcdef0123456789abcde"
+      },
+      "expect": {
+        "accepted": true,
+        "note": "合法 UUID 含连续数字时不能按手机号形态误拒"
+      }
+    }
+  ]
+}

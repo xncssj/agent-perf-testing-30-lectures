@@ -1,0 +1,193 @@
+# Langfuse 自托管观测环境（六容器：web + worker + postgres + clickhouse + redis + minio）
+#
+# 改编自 Langfuse 官方仓库 main 分支 docker-compose.yml（镜像主版本 4）：
+#   https://github.com/langfuse/langfuse/blob/main/docker-compose.yml
+# 拉取日期：2026-09-13（本机实测镜像版本 4.35.0，健康检查通过）。与官方文件的差异：
+#   1. langfuse-web 对外端口改为 ${LANGFUSE_PORT:-3000}，可通过 .env 调整（默认仍为 3000）；
+#   2. NEXTAUTH_URL 默认值跟随 LANGFUSE_PORT，DATABASE_URL 与 S3 访问凭据收敛到
+#      POSTGRES_PASSWORD、MINIO_ROOT_USER/MINIO_ROOT_PASSWORD 单一来源，避免多处改密钥漏改；
+#   3. 精简了本地环境用不到的可选变量（云对象存储、邮件 SMTP、TLS 证书、MCP、AI 功能等）；
+#   4. 注释改为中文，密钥占位符以「必改」标记，首次使用请在 .env 中替换。
+#
+# 启动：docker compose up -d（首次启动会拉取全部镜像，耗时视网络而定）
+# 访问：http://localhost:3000（端口见 LANGFUSE_PORT）
+# 说明：postgres、clickhouse、redis、worker 端口仅绑定 127.0.0.1，只接受本机访问；
+#       minio 的 9090 端口对局域网开放（浏览器加载媒体文件需要），勿在不可信网络使用。
+
+services:
+  # 异步任务消费者：处理追踪事件入库、评估任务、数据导出等后台工作
+  langfuse-worker:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/langfuse-worker:4.45.1
+    restart: always
+    depends_on: &langfuse-depends-on
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    ports:
+      - 127.0.0.1:3030:3030
+    environment: &langfuse-env
+      # Web 对外地址：浏览器与回调使用；改 LANGFUSE_PORT 时需同步设置
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:${LANGFUSE_PORT:-3000}}
+      # MCP 端点（/api/public/mcp）Host 白名单：默认仅 NEXTAUTH_URL；SSH 隧道取数 Host 为
+      # 127.0.0.1:3020，须显式放行（值在 .env 注入，本机形态默认空=维持默认白名单）
+      LANGFUSE_MCP_ALLOWED_HOSTS: ${LANGFUSE_MCP_ALLOWED_HOSTS:-}
+      # 业务元数据库（项目、用户、API Key 等）；密码与下方 postgres 服务共用同一变量
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/postgres
+      SALT: ${SALT:-mysalt} # 必改：openssl rand -hex 32
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000} # 必改：openssl rand -hex 32
+      # 匿名遥测上报，可按需关闭
+      TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-true}
+      # ClickHouse：追踪事件（trace/observation）的存储与查询
+      CLICKHOUSE_MIGRATION_URL: ${CLICKHOUSE_MIGRATION_URL:-clickhouse://clickhouse:9000}
+      CLICKHOUSE_URL: ${CLICKHOUSE_URL:-http://clickhouse:8123}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-clickhouse}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse} # 必改
+      CLICKHOUSE_CLUSTER_ENABLED: ${CLICKHOUSE_CLUSTER_ENABLED:-false}
+      # MinIO（S3 协议）：原始追踪事件的持久化缓冲，凭据与 minio 服务共用同一变量
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: ${LANGFUSE_S3_EVENT_UPLOAD_BUCKET:-langfuse}
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: ${LANGFUSE_S3_EVENT_UPLOAD_REGION:-auto}
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-miniosecret} # 必改（与 MINIO_ROOT_PASSWORD 一致）
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: ${LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT:-http://minio:9000}
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: ${LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE:-true}
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: ${LANGFUSE_S3_EVENT_UPLOAD_PREFIX:-events/}
+      # MinIO：媒体文件（图片、音频等输入输出内容）
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: ${LANGFUSE_S3_MEDIA_UPLOAD_BUCKET:-langfuse}
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: ${LANGFUSE_S3_MEDIA_UPLOAD_REGION:-auto}
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio}
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-miniosecret} # 必改（与 MINIO_ROOT_PASSWORD 一致）
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: ${LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT:-http://minio:9000}
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: ${LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE:-true}
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: ${LANGFUSE_S3_MEDIA_UPLOAD_PREFIX:-media/}
+      # Redis：任务队列
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_AUTH: ${REDIS_AUTH:-myredissecret} # 必改（与下方 redis 命令行参数一致）
+      # v3→v4 迁移写入模式：v4 默认 events_only 会拒绝旧版 trace/generation/span
+      # 事件（/api/public/ingestion 返回 207）；桥接期可在 .env 设为 dual
+      LANGFUSE_MIGRATION_V4_WRITE_MODE: ${LANGFUSE_MIGRATION_V4_WRITE_MODE:-events_only}
+      # 首次启动种子（可选）：值经同目录 .env 注入，默认留空不启用；
+      # 用于无人值守部署直接开通组织/项目/用户/API Key，避免 UI 手工注册
+      LANGFUSE_INIT_ORGANIZATION_NAME: ${LANGFUSE_INIT_ORGANIZATION_NAME:-}
+      LANGFUSE_INIT_PROJECT_NAME: ${LANGFUSE_INIT_PROJECT_NAME:-}
+      LANGFUSE_INIT_USER_NAME: ${LANGFUSE_INIT_USER_NAME:-}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-}
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY:-}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY:-}
+
+  # Web 界面与 API：http://localhost:3000， traces 查询、看板与项目设置入口
+  langfuse-web:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/langfuse:4.45.1
+    restart: always
+    depends_on: *langfuse-depends-on
+    ports:
+      # 案例前端默认也占用 3000，同时启动时在 .env 中改 LANGFUSE_PORT
+      - ${LANGFUSE_BIND_IP:-0.0.0.0}:${LANGFUSE_PORT:-3000}:3000
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-mysecret} # 必改：openssl rand -hex 32
+      # 浏览器访问 MinIO 用宿主机地址，服务端内部仍走容器网络
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: ${LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT:-http://localhost:9090}
+      LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: ${LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT:-http://minio:9000}
+
+  # 元数据与事件的关系库底座
+  postgres:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/postgres:17
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres} # 必改
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - langfuse_postgres_data:/var/lib/postgresql/data
+
+  # 列式存储：追踪事件明细的查询引擎
+  clickhouse:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/clickhouse-server:25.12
+    restart: always
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-clickhouse}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse} # 必改
+    volumes:
+      - langfuse_clickhouse_data:/var/lib/clickhouse
+      - langfuse_clickhouse_logs:/var/log/clickhouse-server
+      # 小内存环境调优：内存/线程上限与系统日志表降频，防止后台合并吃光虚拟机内存
+      # （背景与用法见 clickhouse-tuning.xml 文件头注释）
+      - ./clickhouse-tuning.xml:/etc/clickhouse-server/config.d/zz-tuning.xml:ro
+    ports:
+      - 127.0.0.1:8123:8123
+      - 127.0.0.1:9000:9000
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 1s
+
+  # 对象存储：存放原始事件与媒体文件的 S3 兼容存储，启动时自动创建 langfuse 桶
+  minio:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/minio:20260926
+    restart: always
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-miniosecret} # 必改
+    ports:
+      - ${LANGFUSE_MEDIA_BIND_IP:-0.0.0.0}:9090:9000
+      - 127.0.0.1:9091:9001
+    volumes:
+      - langfuse_minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 1s
+      timeout: 5s
+      retries: 5
+      start_period: 1s
+
+  # 队列：worker 消费的中间件
+  redis:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/redis:7
+    restart: always
+    # 密码与上方 REDIS_AUTH 保持一致
+    command: >
+      --requirepass ${REDIS_AUTH:-myredissecret}
+      --maxmemory-policy noeviction
+    ports:
+      - 127.0.0.1:6379:6379
+    volumes:
+      - langfuse_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 10s
+      retries: 10
+
+volumes:
+  langfuse_postgres_data:
+    driver: local
+  langfuse_clickhouse_data:
+    driver: local
+  langfuse_clickhouse_logs:
+    driver: local
+  langfuse_minio_data:
+    driver: local
+  langfuse_redis_data:
+    driver: local

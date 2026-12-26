@@ -1,0 +1,17 @@
+# 最小复跑包：Langfuse 端口与写入模式覆盖。
+#
+# 用法（在仓库根目录）：
+#   docker compose --env-file <本包>/langfuse/.env \
+#     -f <基础编排>/docker-compose.yml \
+#     -f <本包>/compose/compose.langfuse.override.yml up -d
+#
+# 只覆盖本机端口与 v4 兼容写入模式，不改基础编排。
+services:
+  langfuse-web:
+    environment:
+      LANGFUSE_MIGRATION_V4_WRITE_MODE: dual
+
+  langfuse-worker:
+    ports: !override ["127.0.0.1:3300:3030"]
+    environment:
+      LANGFUSE_MIGRATION_V4_WRITE_MODE: dual

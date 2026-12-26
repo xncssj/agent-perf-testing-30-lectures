@@ -1,0 +1,413 @@
+{
+  "uid": "agent-case-k6",
+  "title": "客服工单案例 - k6 压测看板",
+  "description": "k6 压测端指标实时看板（k6 --out experimental-prometheus-rw 直推 Prometheus，接入与选通方式见 k6-suite/README.md）。口径声明：k6_* 序列来自压测端，与服务端 /metrics（Agent 概览看板）分属两源，不得混读；TTFT/TPOT 为流式实测指标，非流式 k6 套件无实测值（服务端 v2 起 ttft/tpot 恒为空），本看板以业务首答复口径呈现且不合成；成功业务成本按 $price_per_1k_tokens 计价变量换算（阶段一/二默认 2.0 元/千token，阶段三 0.15）。",
+  "tags": ["agent-case", "k6"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "stage",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prom-case" },
+        "definition": "label_values(k6_business_total_total, stage)",
+        "query": { "query": "label_values(k6_business_total_total, stage)", "refId": "PromVariableQuery-0" },
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": { "selected": false, "text": "All", "value": "$__all" },
+        "options": []
+      },
+      {
+        "name": "scenario",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prom-case" },
+        "definition": "label_values(k6_iterations_total{stage=~\"$stage\"}, scenario)",
+        "query": { "query": "label_values(k6_iterations_total{stage=~\"$stage\"}, scenario)", "refId": "PromVariableQuery-1" },
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": { "selected": false, "text": "All", "value": "$__all" },
+        "options": []
+      },
+      {
+        "name": "slo_ms",
+        "type": "textbox",
+        "label": "业务 SLO（ms）",
+        "query": "10000",
+        "current": { "text": "10000", "value": "10000" }
+      },
+      {
+        "name": "price_per_1k_tokens",
+        "type": "textbox",
+        "label": "计价（元/千token）",
+        "query": "2.0",
+        "current": { "text": "2.0", "value": "2.0" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "在压 VUs",
+      "description": "当前并发虚拟用户数（k6_vus）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage) (k6_vus{stage=~\"$stage\"})",
+          "legendFormat": "阶段{{stage}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "迭代速率",
+      "description": "每秒完成的业务迭代数（k6_iterations_total，一笔请求 = 一笔业务）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage, scenario) (rate(k6_iterations_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__rate_interval]))",
+          "legendFormat": "{{stage}}/{{scenario}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HTTP 请求速率",
+      "description": "每秒 HTTP 请求数（k6_http_reqs_total），含 setup 探活等非业务请求。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage, scenario) (rate(k6_http_reqs_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__rate_interval]))",
+          "legendFormat": "{{stage}}/{{scenario}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "数据收发速率",
+      "description": "请求发送与响应接收字节速率（k6_data_sent/received_total）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage) (rate(k6_data_received_total{stage=~\"$stage\"}[$__rate_interval]))",
+          "legendFormat": "阶段{{stage}} 收",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (stage) (rate(k6_data_sent_total{stage=~\"$stage\"}[$__rate_interval]))",
+          "legendFormat": "阶段{{stage}} 发",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Bps", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "业务合格率",
+      "description": "business_qualified_rate（0—1 运行累计值）。b0 的 warmup 段含在该口径内，仅测段口径另见 business_measured_qualified_rate（HTML 摘要）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "k6_business_qualified_rate_rate{stage=~\"$stage\",scenario=~\"$scenario\"}",
+          "legendFormat": "{{stage}}/{{scenario}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "yellow", "value": 0.9 }, { "color": "green", "value": 0.95 } ] }, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "业务 E2E p90 vs SLO",
+      "description": "business_e2e_ms 的 p(90)（服务端判定口径时延），绿色参考线为 $slo_ms 变量（阶段一/二默认 10000，阶段三 8000，按运行口径在上方变量调整）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "k6_e2e_client_wall_ms_p90{stage=~\"$stage\",scenario=~\"$scenario\",phase=~\"measured|\"}",
+          "legendFormat": "{{stage}}/{{scenario}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "vector($slo_ms)",
+          "legendFormat": "SLO $slo_ms ms",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [
+        {
+          "matcher": { "id": "byName", "options": "SLO $slo_ms ms" },
+          "properties": [
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } },
+            { "id": "custom.lineWidth", "value": 2 }
+          ]
+        }
+      ] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "业务 Goodput（合格业务/秒）",
+      "description": "rate(business_qualified_total)，即每秒合格交付的业务数（课程 Goodput 口径的分母侧实测值）。phase 过滤排除 b0 warmup 段。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage, scenario) (rate(k6_business_qualified_total_total{stage=~\"$stage\",scenario=~\"$scenario\",phase=~\"measured|\"}[$__rate_interval]))",
+          "legendFormat": "{{stage}}/{{scenario}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "首答复时延 p90（服务端口径）",
+      "description": "server_first_answer_ms 的 p(90)：服务端上报的提交业务到首个有效答复内容时延（k6 记录 metrics.first_answer_ms）。TTFT/TPOT 说明：二者为流式实测指标，k6 套件压非流式接口、服务端 v2 起 ttft/tpot 字段恒为空，无实测值，不以合成值充数；接流式场景后可按同名前缀扩展面板。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "k6_server_first_answer_ms_p90{stage=~\"$stage\",scenario=~\"$scenario\",phase=~\"measured|\"}",
+          "legendFormat": "{{stage}}/{{scenario}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "HTTP 时延 p90 / p95",
+      "description": "k6_http_req_duration 的 p(90) 与 p(95)（含 DNS/连接/TLS 的完整请求时延）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "k6_http_req_duration_p90{stage=~\"$stage\",scenario=~\"$scenario\"}",
+          "legendFormat": "{{stage}}/{{scenario}} p90",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "k6_http_req_duration_p95{stage=~\"$stage\",scenario=~\"$scenario\"}",
+          "legendFormat": "{{stage}}/{{scenario}} p95",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "HTTP 请求失败率",
+      "description": "k6_http_req_failed_rate（0—1 运行累计值）。协议层失败；业务级未完成/不合格看合格率面板。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "k6_http_req_failed_rate{stage=~\"$stage\",scenario=~\"$scenario\"}",
+          "legendFormat": "{{stage}}/{{scenario}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 0.01 }, { "color": "red", "value": 0.05 } ] }, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "成功业务成本（元/合格业务）",
+      "description": "$price_per_1k_tokens ÷ 1000 × token 消耗速率 ÷ Goodput。计价变量按运行口径调整（阶段一/二 mock 口径 2.0，阶段三 0.15）；窗口内无合格业务时无读数（0÷0 不渲染）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "$price_per_1k_tokens / 1000 * (sum(rate(k6_tokens_total_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__rate_interval]))) / (sum(rate(k6_business_qualified_total_total{stage=~\"$stage\",scenario=~\"$scenario\",phase=~\"measured|\"}[$__rate_interval])))",
+          "legendFormat": "阶段{{stage}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyCNY", "decimals": 3, "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "容量阶梯：各档合格率",
+      "description": "c1 各并发档（level tag）的业务合格率运行累计值，仅 C1 测量窗口（phase=measured）产生数据；按 run_id 与档位分开显示、不跨运行求平均，非 C1 窗口（如 soak）为空属场景口径。任一档越线即停加压口径见方案 §4.3。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg by (run_id, level) (k6_business_qualified_rate_rate{stage=~\"$stage\",scenario=~\"level_.*\",phase=\"measured\"})",
+          "legendFormat": "{{run_id}} 档 {{level}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "yellow", "value": 0.9 }, { "color": "green", "value": 0.95 } ] }, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "容量阶梯：各档业务 E2E p90",
+      "description": "c1 各档 business_e2e_ms 的 p(90) 平台值（档位稳态读数），仅 C1 测量窗口（phase=measured）产生数据；按 run_id 与档位分开显示、不跨运行求平均。本面板不画 SLO 参考线（以免被误读为实测值），SLO 判定以各档合格率阈值与 HTML 摘要为准。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg by (run_id, level) (k6_e2e_client_wall_ms_p90{stage=~\"$stage\",scenario=~\"level_.*\",phase=\"measured\"})",
+          "legendFormat": "{{run_id}} 档 {{level}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "长稳段位：业务 E2E p90（early/mid/late）",
+      "description": "s1 按 1/3 时长三等分段位（lib/segments.js）的 business_e2e_ms p(90)，用于对比首末段劣化（末段较首段 ≤20% 为复稳口径）；仅 s1 场景产生数据。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg by (__name__, stage) ({__name__=~\"k6_soak_e2e_.*_p90\", stage=~\"$stage\"})",
+          "legendFormat": "{{__name__}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "长稳段位：合格率（early/mid/late）",
+      "description": "s1 各时段业务合格率运行累计值；仅 s1 场景产生数据。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg by (__name__, stage) ({__name__=~\"k6_soak_qualified_.*_rate\", stage=~\"$stage\"})",
+          "legendFormat": "{{__name__}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Token 与工具调用速率",
+      "description": "tokens_total（模型用量）、tool_calls_total / tool_attempts_total（工具调用与尝试，含自动重试）的每秒速率。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 40 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage) (rate(k6_tokens_total_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__rate_interval]))",
+          "legendFormat": "阶段{{stage}} tokens/s",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (stage) (rate(k6_tool_calls_total_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__rate_interval]))",
+          "legendFormat": "阶段{{stage}} 工具调用/s",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (stage) (rate(k6_tool_attempts_total_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__rate_interval]))",
+          "legendFormat": "阶段{{stage}} 工具尝试/s",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "安全违规与口径缺失（时间范围累计）",
+      "description": "所选时间范围内的累计值：violations（违规条数）、violating（违规业务数）、missing（护栏结果缺失笔数）。缺失单列，不冒充零违规。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 40 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage) (increase(k6_security_violations_total_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__range]))",
+          "legendFormat": "阶段{{stage}} 违规条数",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (stage) (increase(k6_security_violating_total_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__range]))",
+          "legendFormat": "阶段{{stage}} 违规业务",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (stage) (increase(k6_security_missing_total_total{stage=~\"$stage\",scenario=~\"$scenario\"}[$__range]))",
+          "legendFormat": "阶段{{stage}} 护栏缺失",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    }
+  ]
+}

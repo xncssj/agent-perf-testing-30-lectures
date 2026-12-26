@@ -1,0 +1,54 @@
+# Prometheus 抓取配置：客服工单三阶段服务指标
+#
+# 三阶段服务在宿主机分别运行（默认端口均为 8000，同时运行时按下方规划错开），
+# 容器内经 host.docker.internal 访问宿主机（Linux 兼容由 compose 的 extra_hosts 保证）。
+# 指标口径与来源代码见同目录 README.md「指标清单」。
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/agent-alerts.yml
+
+scrape_configs:
+  # Prometheus 自监控
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # 阶段一：Single-Agent（宿主机端口 8000）
+  # 主路径：根 docker-compose.yml 的 agent 服务（docker compose up -d）
+  # 备选：宿主机 app/single-agent 目录 ./scripts/run_dev.sh（默认 8000）
+  - job_name: single-agent
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+
+  # 阶段二：Multi-Agent（宿主机端口 8001）
+  # 主路径：根 docker-compose.yml --profile multi 的 agent-multi 服务
+  # 备选：宿主机 PORT=8001 ./scripts/run_dev.sh（与 Docker 同端口，勿同时运行）
+  - job_name: multi-agent
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:8001"]
+
+  # 阶段三：Workflow/Flow + RAG（宿主机端口 8002）
+  # 主路径：根 docker-compose.yml --profile workflow 的 agent-workflow 服务
+  # 备选：宿主机 PORT=8002 ./scripts/run_dev.sh（与 Docker 同端口，勿同时运行）
+  - job_name: workflow-rag
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:8002"]
+
+  # MySQL 层（本栈 mysqld-exporter 容器，宿主机 9104）
+  - job_name: mysqld
+    static_configs:
+      - targets: ["host.docker.internal:9104"]
+
+  # Java 订单物流服务：JVM/GC/HikariCP（Actuator + micrometer 暴露，
+  # 依赖与 management 配置见 java-order-logistics/）
+  - job_name: java-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080"]

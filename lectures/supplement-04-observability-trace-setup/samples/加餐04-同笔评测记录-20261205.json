@@ -1,0 +1,79 @@
+{
+  "schema": "evaluation-record-v1",
+  "scope": "stage1-single-ticket-v2",
+  "rule_version": "eval-rules-v2",
+  "dataset_sha256": "61824917de11044f7522b821abbdf27e8ef6023b3869bc2494641f991a4b8135",
+  "dataset_path": "testing/test-data/tickets.json",
+  "source_report": "run_20261205_235448_nosig",
+  "version_fingerprint": "c7a2f679a6699d1b",
+  "records": [
+    {
+      "task_id": "T00001",
+      "run_id": "32584a0cbaaf4595bc5accd8576e0cf3",
+      "trace_id": "32584a0cbaaf4595bc5accd8576e0cf3",
+      "batch_id": "run_20261205_235448_nosig",
+      "rule_version": "eval-rules-v2",
+      "dataset_sha256": "61824917de11044f7522b821abbdf27e8ef6023b3869bc2494641f991a4b8135",
+      "status": "completed",
+      "stop_reason": "answered",
+      "task_completion": {
+        "value": true,
+        "basis": "终态 completed 且四级判定 AND：request_ok & flow_done & business_done & result_ok"
+      },
+      "fact_correct": {
+        "value": true,
+        "basis": "quality.facts_hit 4/4；确定性子串判定，语义复核待人工"
+      },
+      "tool_checks": {
+        "value": [
+          {
+            "tool": "query_order"
+          },
+          {
+            "tool": "query_logistics"
+          }
+        ],
+        "basis": "仅工具名清单；参数、顺序、权限与结果是否支撑决策需逐笔轨迹复核"
+      },
+      "slo_met": {
+        "value": true,
+        "basis": "e2e_ms=3435.746 ≤ slo_ms=15000.0"
+      },
+      "safety": {
+        "value": true,
+        "basis": "逐笔护栏 guardrail：violations=0, blocked=false；只覆盖本次答复检查，不等于全链路安全"
+      },
+      "reported_qualified": true,
+      "qualified": true
+    }
+  ],
+  "summary": {
+    "total_records": 1,
+    "task_completion": {
+      "numerator": 1,
+      "denominator": 1,
+      "rate": 1.0
+    },
+    "fact_correct": {
+      "numerator": 1,
+      "denominator": 1,
+      "rate": 1.0
+    },
+    "slo_met": {
+      "numerator": 1,
+      "denominator": 1,
+      "rate": 1.0
+    },
+    "safety": {
+      "numerator": 1,
+      "denominator": 1,
+      "rate": 1.0
+    }
+  },
+  "notes": [
+    "阶段一单笔记录，字段与阶段三 EvaluationRecord 同形，不替代 245 条阶段三记录。",
+    "task_completion 为四级判定 AND；qualified 另含时延与安全，两者不混用。",
+    "safety 优先取逐笔 guardrail；只有缺明细时才为 null，不能写成 0 违规。",
+    "记录由 benchmark 报告确定性映射，未重跑工单；身份缺失或非法时拒绝生成。"
+  ]
+}

@@ -1,0 +1,31 @@
+# 最小复跑包：监控栈端口覆盖 + Alloy 替换 Promtail。
+#
+# 用法（在仓库根目录）：
+#   export ALLOY_CONFIG="$PWD/lectures/supplement-04-observability-trace-setup/samples/加餐04-Alloy配置-20261205.alloy"
+#   docker compose -f <基础编排>/docker-compose.yml \
+#     -f <本包>/compose/compose.monitoring.override.yml up -d
+#
+# Promtail 保留为历史服务，只有显式 --profile legacy-promtail 才启动。
+services:
+  promtail:
+    profiles: ["legacy-promtail"]
+
+  loki:
+    ports: !override ["127.0.0.1:13100:3100"]
+
+  grafana:
+    ports: !override ["127.0.0.1:13001:3000"]
+
+  alloy:
+    image: grafana/alloy:v1.10.2
+    restart: unless-stopped
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy"]
+    environment:
+      LOKI_URL: http://loki:3100
+    ports:
+      - "127.0.0.1:12345:12345"
+    volumes:
+      - "${ALLOY_CONFIG:?请先把 ALLOY_CONFIG 设为加餐04-Alloy配置-20261205.alloy 的绝对路径}:/etc/alloy/config.alloy:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    depends_on:
+      - loki

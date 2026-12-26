@@ -1,0 +1,461 @@
+{
+  "uid": "agent-case-gateway",
+  "title": "客服工单案例 - 公网网关 Nginx",
+  "description": "公网网关（cs-gateway 编排：nginx gateway + auth 认证服务）的请求日志看板。数据源为 Loki（uid loki-case）：容器 stdout/stderr 经控制机 promtail 采集，status 标签由 promtail pipeline 对书稿口径访问行（30讲第6讲：combined 尾部追加 $request_time $upstream_response_time）提取；rt/urt 由查询侧 regexp 解析。判读口径：无流量时无数据属预期（无数据≠零）；$request_time 为入口总耗时、$upstream_response_time 为后端耗时，rt 明显大于 urt 时优先排查入口侧消耗（TLS 握手、连接数、代理缓冲）；auth_request 鉴权子请求的 upstream 不计入主请求日志变量（本机实测 401 行 urt/uaddr 均为 -），故 urt 为 - 的行（静态页、网关本地拒绝、仅鉴权子请求）不进后端耗时曲线，后端耗时面板已用标签过滤排除 - 行；urt 理论上可在 upstream 重试/多后端时呈逗号多值，当前编排各 upstream 单 server，多值行会被 regexp 排除；401=鉴权失败（API 返 JSON）、302=页面跳登录、503=阶段暂停，三者是网关主动拒绝不是故障。",
+  "tags": [
+    "agent-case",
+    "gateway"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "请求速率（5m）",
+      "description": "全部访问行 5 分钟窗口平均 QPS（对应书稿 awk 每秒访问量口径）。无流量时无数据（无数据≠零）",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate({job=\"gateway\", status=~\".+\"}[5m]))",
+          "legendFormat": "qps",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "reqps"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "错误率（4xx+5xx）",
+      "description": "非 2xx/3xx 占比，按「1 − 成功占比」兜底改写，错误为零时渲染 0 而非缺失；含 401/302/503 网关主动拒绝，业务解读结合下方拒绝面板",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - (sum(rate({job=\"gateway\", status=~\"[23]..\"}[5m])) / sum(rate({job=\"gateway\", status=~\".+\"}[5m])))",
+          "legendFormat": "error ratio",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "percentunit"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "请求速率趋势（5m）",
+      "description": "访问行总速率趋势，观察压测窗口的流量梯形与停止后的回落",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate({job=\"gateway\", status=~\".+\"}[5m]))",
+          "legendFormat": "全部请求",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "reqps"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "状态码分布",
+      "description": "按 status 标签（promtail pipeline 提取）分组的请求速率；压测窗口出现成批 401/503 先核对会话有效期与阶段暂停开关，再判被测系统",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate({job=\"gateway\", status=~\".+\"}[5m]))",
+          "legendFormat": "{{status}}",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "reqps"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "入口总耗时分位（P90/P99）",
+      "description": "$request_time 分位（log 区间聚合，5m 窗口）：网关收到请求到响应发完的总耗时；明显抬升而「后端耗时」面板平稳时，优先排查入口侧（TLS 握手、worker_connections、代理缓冲）",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.90, {job=\"gateway\", status=~\".+\"} | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+) (?P<proto>[^\"]+)\" (?P<sc>\\d{3}) (?P<bytes>\\S+) \"(?P<ref>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<xff>[^\"]*)\" (?P<rt>[\\d.]+) (?P<urt>.+)$` | unwrap rt [5m]) by (job)",
+          "legendFormat": "P90 入口总耗时",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "quantile_over_time(0.99, {job=\"gateway\", status=~\".+\"} | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+) (?P<proto>[^\"]+)\" (?P<sc>\\d{3}) (?P<bytes>\\S+) \"(?P<ref>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<xff>[^\"]*)\" (?P<rt>[\\d.]+) (?P<urt>.+)$` | unwrap rt [5m]) by (job)",
+          "legendFormat": "P99 入口总耗时",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "s"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "后端耗时分位（P90）",
+      "description": "$upstream_response_time 分位：先按 urt!=\"-\" 过滤再 unwrap（- 行为静态页/网关本地拒绝/仅鉴权子请求，实测不计后端 upstream）；urt 精确捕获为数值或 -，逗号多值行（upstream 重试，当前单 server 编排不出现）被 regexp 排除。与上方入口总耗时对比拆分网关自身消耗（书稿第6讲口径）",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.90, {job=\"gateway\", status=~\".+\"} | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+) (?P<proto>[^\"]+)\" (?P<sc>\\d{3}) (?P<bytes>\\S+) \"(?P<ref>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<xff>[^\"]*)\" (?P<rt>[\\d.]+) (?P<urt>[\\d.]+|-) (?P<uaddr>.*)$` | urt != \"-\" | unwrap urt [5m]) by (job)",
+          "legendFormat": "P90 后端耗时",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "s"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "路径请求速率 Top10",
+      "description": "按解析出的 path 分组（对应性能工程实战03.2 的按 URL 业务占比口径）；topk 只展示前 10 条，其余路径不计入本图",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (path) (rate({job=\"gateway\", status=~\".+\"} | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+) (?P<proto>[^\"]+)\" (?P<sc>\\d{3}) (?P<bytes>\\S+) \"(?P<ref>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<xff>[^\"]*)\" (?P<rt>[\\d.]+) (?P<urt>.+)$` [5m])))",
+          "legendFormat": "{{path}}",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "reqps"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "网关主动拒绝（401/302/503）",
+      "description": "401=会话无效（API 返 JSON 错误体）、302=页面请求跳登录、503=阶段暂停（stage-map 开关）。压测前该三项应归零，非零说明会话预热或阶段开关未复位",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate({job=\"gateway\", status=~\"401|302|503\"}[5m]))",
+          "legendFormat": "{{status}}",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never",
+            "unit": "reqps"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "logs",
+      "title": "网关错误日志（stderr）",
+      "description": "nginx error.log（error_log /dev/stderr）：502/504 排查看 upstream timed out / connect() failed，阶段 map 与证书告警也在此；与上方耗时面板同时窗对照",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"gateway\", stream=\"stderr\"}",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "logs",
+      "title": "原始访问日志（stdout）",
+      "description": "书稿口径原始访问行：... \"$request\" $status $bytes \"referer\" \"UA\" \"XFF\" $request_time $upstream_response_time $upstream_addr；逐笔归因时用 Grafana 日志过滤器按 status/path 筛选",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-case"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"gateway\", status=~\".+\"}",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-case"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

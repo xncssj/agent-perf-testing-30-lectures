@@ -1,0 +1,33 @@
+# 最小复跑包：阶段一 agent 容器。
+#
+# 用法（先按 README 初始化专用实验库并 source 本包的 langfuse/.env）：
+#   docker compose -p jiacan04-sut -f <本包>/compose/compose.agent.yml up -d --build
+# 不要用 COMPOSE_PROJECT_NAME：环境变量优先级高于这里的 name。
+#
+# 构建上下文是案例根目录（Dockerfile 会 COPY app/single-agent、app/harness、
+# testing/test-data），不是 app/single-agent 子目录。
+name: jiacan04-sut
+
+services:
+  agent:
+    build:
+      context: ../../../../../case/customer-service-ticket-system
+      dockerfile: app/single-agent/Dockerfile
+    image: cs-agent-python:jiacan04-local
+    container_name: jiacan04-agent
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: mock
+      JAVA_SERVICE_ENABLED: "false"
+      DB_DIALECT: sqlite
+      AGENT_DB_PATH: /opt/lab/case/app/single-agent/data/jiacan04-experiment.db
+      AGENT_TEST_DATA_DIR: /opt/lab/case/test-data
+      LANGFUSE_ENABLED: "true"
+      LANGFUSE_HOST: http://host.docker.internal:13000
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY:?先 source 本包 langfuse/.env}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY:?先 source 本包 langfuse/.env}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "../../../../../case/customer-service-ticket-system/app/single-agent/data/jiacan04-experiment.db:/opt/lab/case/app/single-agent/data/jiacan04-experiment.db"

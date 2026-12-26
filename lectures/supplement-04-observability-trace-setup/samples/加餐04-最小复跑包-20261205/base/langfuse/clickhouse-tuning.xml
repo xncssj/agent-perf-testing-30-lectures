@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!--
+  小内存环境调优（由 docker-compose.yml 挂载至 /etc/clickhouse-server/config.d/）。
+
+  背景（2026-09-30 事故）：Docker Desktop 虚拟机仅约 8GiB 内存且同机运行 30+ 容器，
+  压测期间 system.metric_log 等系统日志表高频写入小 part 积累至 1 万+；容器每次启动
+  后台立即追赶合并，单任务内存飙到 6GiB+ 吃光虚拟机内存，进程无优雅关闭即死亡，并与
+  langfuse-web 互相拖入崩溃重启循环（3 天内 clickhouse 重启 75 次、web 重启 271 次）。
+
+  三层防护：
+  1. server 总内存硬上限 3.5GiB（不设时自动档为 RAM×0.9≈7.4GiB，足以吃光虚拟机）；
+  2. 收敛后台线程池（默认随 CPU 数扩展、全局线程池上限 10000，空载即数百线程）；
+  3. 高频系统日志表降频至 30s 落盘，降低小 part 生成速率。
+     系统日志表与 Langfuse 业务数据无关，下次压测后若再次积压，可安全执行：
+     TRUNCATE TABLE system.metric_log;（以及 trace_log、text_log 等同族表）
+-->
+<clickhouse>
+    <max_server_memory_usage>3758096384</max_server_memory_usage>
+    <max_thread_pool_size>256</max_thread_pool_size>
+    <background_pool_size>4</background_pool_size>
+    <background_merges_mutations_concurrency_ratio>2</background_merges_mutations_concurrency_ratio>
+    <background_schedule_pool_size>16</background_schedule_pool_size>
+
+    <!-- 合并池收敛后须同步下调该族预留值（键名经 25.12 system.merge_tree_settings 核对，
+         默认 8~25 均不小于 池4×并发比2=8，启动自检会拒绝：exit 36） -->
+    <merge_tree>
+        <number_of_free_entries_in_pool_to_execute_mutation>2</number_of_free_entries_in_pool_to_execute_mutation>
+        <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>2</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+        <number_of_free_entries_in_pool_to_lower_max_size_of_merge>2</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+    </merge_tree>
+
+    <metric_log>
+        <flush_interval_milliseconds>30000</flush_interval_milliseconds>
+        <collect_interval_milliseconds>30000</collect_interval_milliseconds>
+    </metric_log>
+    <trace_log>
+        <flush_interval_milliseconds>30000</flush_interval_milliseconds>
+    </trace_log>
+    <text_log>
+        <flush_interval_milliseconds>30000</flush_interval_milliseconds>
+    </text_log>
+</clickhouse>

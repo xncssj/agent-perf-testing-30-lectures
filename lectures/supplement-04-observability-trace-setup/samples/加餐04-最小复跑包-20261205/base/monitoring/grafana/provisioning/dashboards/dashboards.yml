@@ -1,0 +1,13 @@
+# Grafana 看板预置：从 /var/lib/grafana/dashboards 自动加载
+# （compose 已把 ../grafana/dashboards 挂载到该路径）
+apiVersion: 1
+
+providers:
+  - name: agent-case
+    folder: 客服工单案例
+    type: file
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

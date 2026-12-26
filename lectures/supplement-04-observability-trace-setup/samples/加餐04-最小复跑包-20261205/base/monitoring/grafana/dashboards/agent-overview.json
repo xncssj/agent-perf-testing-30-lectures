@@ -1,0 +1,312 @@
+{
+  "uid": "agent-case-overview",
+  "title": "客服工单案例 - Agent 概览",
+  "description": "三阶段服务（single-agent / multi-agent / workflow-rag）的端到端时延分位、运行终态分布与失败率，及在途业务、工具执行池、上下文窗口占用观测。指标来自各阶段 /metrics，口径见 monitoring/README.md。含 RAG 检索速率/延迟/引用产出观测（workflow_rag_*，仅知识意图请求出样本）。",
+  "tags": ["agent-case"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "阶段服务在线",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 3, "w": 24, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=~\"single-agent|multi-agent|workflow-rag\"}",
+          "legendFormat": "{{job}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "离线", "color": "red" },
+                "1": { "text": "在线", "color": "green" }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "端到端耗时分位（P50 / P90 / P99，5m 窗口）",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 3 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le, job) (rate({__name__=~\"(agent|workflow)_e2e_latency_seconds_bucket\"}[5m])))",
+          "legendFormat": "{{job}} P50",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.9, sum by (le, job) (rate({__name__=~\"(agent|workflow)_e2e_latency_seconds_bucket\"}[5m])))",
+          "legendFormat": "{{job}} P90",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le, job) (rate({__name__=~\"(agent|workflow)_e2e_latency_seconds_bucket\"}[5m])))",
+          "legendFormat": "{{job}} P99",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "s", "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never" } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "运行终态速率（按 status，5m 窗口）",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 3 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job, status) (rate({__name__=~\"(agent|workflow)_run_terminal_total\"}[5m]))",
+          "legendFormat": "{{job}} {{status}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "在途业务数（实时）",
+      "description": "正在执行中的业务运行数；与施加负载对照可发现「发了但没在跑」的堆积。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"(agent|workflow)_runs_inflight\"}",
+          "legendFormat": "{{job}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "工具执行池：在途调用与槽位上限",
+      "description": "在途调用逼近槽位上限（workers + queue_size）即为队列堆积信号；执行池为快速失败设计，不排队。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "harness_tool_calls_inflight",
+          "legendFormat": "{{job}} 在途",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "harness_tool_slots_total",
+          "legendFormat": "{{job}} 槽位",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "工具池过载拒绝速率（5m 窗口）",
+      "description": "槽满快速失败的速率，队列溢出的直接信号（error_kind=overloaded）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job) (rate(harness_tool_overload_total[5m]))",
+          "legendFormat": "{{job}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "上下文窗口占用率（P50 / P90，5m 窗口）",
+      "description": "每次模型调用前的 Prompt 上下文 ÷ 窗口上限；分母为各阶段配置 context_window_tokens（默认 8192，教学口径）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 21 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le, job) (rate(harness_context_window_occupancy_ratio_bucket[5m])))",
+          "legendFormat": "{{job}} P50",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.9, sum by (le, job) (rate(harness_context_window_occupancy_ratio_bucket[5m])))",
+          "legendFormat": "{{job}} P90",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "上下文压缩/剪枝事件速率（5m 窗口）",
+      "description": "观测点已接入；当前 Mock 环境无压缩/剪枝机制，恒为 0，接入后自动生效（对应课程第 07 讲待采项）。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 21 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job, type) (rate(harness_context_events_total[5m]))",
+          "legendFormat": "{{job}} {{type}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "非 completed 终态占比（failed / timed_out / budget_exhausted / cancelled，5m 窗口）",
+      "description": "分子为全部终态速率减 completed 速率（无失败时显示 0% 而非 No data）；与告警阈值 5% 同口径。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 29 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (job) (rate({__name__=~\"(agent|workflow)_run_terminal_total\"}[5m])) - sum by (job) (rate({__name__=~\"(agent|workflow)_run_terminal_total\",status=\"completed\"}[5m]))) / sum by (job) (rate({__name__=~\"(agent|workflow)_run_terminal_total\"}[5m]))",
+          "legendFormat": "{{job}}",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 0.03 }, { "color": "red", "value": 0.05 } ] },
+          "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never" }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "RAG 检索与引用速率（workflow-rag，5m 窗口）",
+      "description": "workflow_rag_search_total 按 status（hit 命中 / empty 空结果）与 workflow_rag_citations_total 引用产出速率；仅知识意图请求出样本（数据类请求不走检索），hit/empty 序列预建 0 值避免 No data。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(workflow_rag_search_total{status=\"hit\"}[5m]))",
+          "legendFormat": "检索命中 hit",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(workflow_rag_search_total{status=\"empty\"}[5m]))",
+          "legendFormat": "检索空结果 empty",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(workflow_rag_citations_total[5m]))",
+          "legendFormat": "引用产出",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "RAG 检索延迟（workflow-rag，5m 窗口）",
+      "description": "workflow_rag_search_latency_seconds 直方图 P50/P95；进程内 BM25 检索为毫秒级量级，桶 0.5ms-500ms。",
+      "datasource": { "type": "prometheus", "uid": "prom-case" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(workflow_rag_search_latency_seconds_bucket[5m])))",
+          "legendFormat": "P50",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(workflow_rag_search_latency_seconds_bucket[5m])))",
+          "legendFormat": "P95",
+          "datasource": { "type": "prometheus", "uid": "prom-case" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": { "drawStyle": "line", "lineInterpolation": "linear", "showPoints": "never", "fillOpacity": 10 }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+    }
+  ]
+}

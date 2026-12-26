@@ -1,0 +1,11 @@
+# Grafana 日志数据源：指向同栈的 Loki 容器（uid loki-case，看板日志面板引用）
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    uid: loki-case
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: false
+    editable: false

@@ -1,0 +1,100 @@
+# 客服工单案例 Prometheus 监控栈（五容器：prometheus + grafana + mysqld-exporter + loki + promtail）
+#
+# 职责分工：
+#   prometheus        拉取三阶段服务的 /metrics 指标、评估告警规则，并接收 k6 remote write
+#   grafana           预置数据源与四块看板，可视化指标与日志
+#   mysqld-exporter   采集根 compose MySQL 的性能指标（连接/QPS/InnoDB 等）
+#   loki              接收 promtail 推送的容器 stdout 日志（保留 7 天），供看板日志面板与检索
+#   promtail          经 docker socket 发现本机容器，按服务名白名单采集 stdout 推送 Loki
+#
+# 端口说明：Langfuse 六容器已占用宿主机 3000（Web）与 9090/9091（MinIO），
+# 本栈改用 9190（Prometheus）、3001（Grafana）、3100（Loki）避免冲突。
+#
+# 启动：docker compose up -d
+# 访问：Prometheus http://localhost:9190 ，Grafana http://localhost:3001（默认 admin/admin）
+# 配置文件改动后：docker compose restart prometheus（或 reload 端点）
+
+services:
+  prometheus:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/prometheus:v3.5.0
+    restart: always
+    extra_hosts:
+      # Linux 主机兼容：容器内经 host.docker.internal 访问宿主机上的三阶段服务
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    ports:
+      - 9190:9090
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      # k6 压测端指标经 remote write 直推本端点（仅本机 9190 可达），
+      # 供「k6 压测」看板实时呈现；接入方式见 k6-suite/README.md
+      - --web.enable-remote-write-receiver
+
+  # MySQL 指标采集（mysqld_exporter）：连根 compose 的 MySQL（宿主机 3306），
+  # 口令与根 compose 的 MYSQL_EXPORTER_PASSWORD 一致（本机默认 exporter_local）；
+  # exporter 账号由 initdb 脚本创建，已有数据卷需手工执行一次（见《压测环境监控方案》）。
+  mysqld-exporter:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/mysqld-exporter:v0.15.1
+    restart: always
+    environment:
+      MYSQLD_EXPORTER_DATA_SOURCE_NAME: "exporter:${MYSQL_EXPORTER_PASSWORD:-exporter_local}@(host.docker.internal:3306)/"
+    ports:
+      - 9104:9104
+
+  # 日志存储（Loki）：接收 promtail 推送的容器 stdout（Java/Python 服务、监控栈自身），
+  # 保留 7 天（短于 Prometheus 指标 15 天，控制磁盘）；镜像直引北京 2 ACR，ACR 凭据缺失时拉取会以鉴权错误可见失败
+  loki:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/loki:3.4.2
+    restart: always
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    ports:
+      - 3100:3100
+
+  # 日志采集（Promtail）：经 docker socket 发现容器，按 compose 服务名白名单采集 stdout，
+  # push 地址经 LOKI_URL 注入（本机栈内 http://loki:3100；云上跨节点见 obs-stack.yml 同名服务），
+  # 配置与本机/云端共用一份（base/monitoring/loki/promtail-config.yml）
+  promtail:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/promtail:3.4.2
+    restart: always
+    command: -config.file=/etc/promtail/config.yml -config.expand-env=true
+    environment:
+      LOKI_URL: http://loki:3100
+    volumes:
+      - ./loki/promtail-config.yml:/etc/promtail/config.yml:ro
+      # 只读挂载 docker socket 用于容器发现；采集的是容器日志 API 输出，不经该 socket 写入
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail_positions:/positions
+
+  grafana:
+    image: registry.cn-beijing.aliyuncs.com/csagent-pt/grafana:12.1.0
+    restart: always
+    depends_on:
+      - prometheus
+      - loki
+    environment:
+      # 课程本地环境：关闭匿名上报与首次登录强制改密引导
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - 3001:3000
+
+volumes:
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  loki_data:
+    driver: local
+  promtail_positions:
+    driver: local

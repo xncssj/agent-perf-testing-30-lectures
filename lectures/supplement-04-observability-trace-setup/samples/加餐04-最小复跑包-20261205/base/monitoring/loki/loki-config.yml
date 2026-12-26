@@ -1,0 +1,44 @@
+# Loki 单机配置：TSDB schema v13 + filesystem 存储，日志保留 7 天
+# （短于 Prometheus 的 15 天指标保留，控制磁盘占用；跨窗口日志对比依赖 OSS 证据包，与监控方案口径一致）。
+# 本机与云上同构：云上由 obs-stack.yml 只覆盖监听绑定地址，push 地址经 promtail 的 LOKI_URL 注入。
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: "2024-01-01"
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+storage_config:
+  filesystem:
+    directory: /loki/chunks
+
+limits_config:
+  # 拒绝过早的历史样本：promtail 容器重建后 positions 丢失会重推旧日志，防止时间线错位
+  reject_old_samples: true
+  reject_old_samples_max_age: 24h
+  retention_period: 168h
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem

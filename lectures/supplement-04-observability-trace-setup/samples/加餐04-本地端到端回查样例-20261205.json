@@ -1,0 +1,182 @@
+{
+  "schema": "jiacan04-local-e2e-sample-v3",
+  "verified_date": "2026-12-05",
+  "scope": "单笔工单的采集与跨源回查路径验通；不证明容量、质量、告警通知或观测自耗",
+  "environment": {
+    "stage": "stage1-single-agent-container",
+    "compose_service": "agent",
+    "container_name": "jiacan04-agent",
+    "model_provider": "mock",
+    "langfuse_version": "4.45.1",
+    "langfuse_write_mode": "dual",
+    "log_collector": "grafana/alloy:v1.10.2",
+    "loki_version": "3.4.2",
+    "prometheus_version": "v3.5.0"
+  },
+  "ports_verified": {
+    "agent_host_port": 8000,
+    "langfuse_web_host_port": 13000,
+    "langfuse_worker_host_port": 3300,
+    "grafana_host_port": 13001,
+    "loki_host_port": 13100,
+    "prometheus_host_port": 9190,
+    "alloy_http_host_port": 12345
+  },
+  "ticket_lookup": {
+    "task_id": "T00001",
+    "server_run_id": "32584a0cbaaf4595bc5accd8576e0cf3",
+    "version_fingerprint": "c7a2f679a6699d1b",
+    "benchmark_report": "run_20261205_235448_nosig.json"
+  },
+  "cross_source_rule": "判定、日志、轨迹按执行标识 run_id 回查；指标只作同窗旁证，不作逐笔证据",
+  "sources": {
+    "judgement": {
+      "role": "权威逐笔判定",
+      "report": "run_20261205_235448_nosig.json",
+      "record_index": 0,
+      "task_id": "T00001",
+      "run_id": "32584a0cbaaf4595bc5accd8576e0cf3",
+      "e2e_ms": 3435.746,
+      "slo_ms": 15000.0,
+      "total_tokens": 2503,
+      "estimated_cost_cny": 5.006,
+      "cost_basis": "mock 估算成本（2.0 元/千 token），不是账单",
+      "levels": {
+        "request_ok": true,
+        "flow_done": true,
+        "business_done": true,
+        "result_ok": true,
+        "slo_ok": true,
+        "security_ok": true,
+        "qualified": true
+      },
+      "note": "levels.security_ok=true 与 EvaluationRecord.safety=true 同源；两者都只覆盖本次答复的护栏检查，不等于全链路安全。"
+    },
+    "loki": {
+      "role": "按 run_id 命中终态日志",
+      "query": "{job=\"agent\"} |= \"32584a0cbaaf4595bc5accd8576e0cf3\"",
+      "time_range_utc": {
+        "window_s": 600,
+        "note": "原查询为 now-600s 相对窗口；未保存原始绝对起止参数，不反推精确时间"
+      },
+      "streams_matched": 1,
+      "lines_matched": 1,
+      "stream_labels": {
+        "compose_project": "jiacan04-sut",
+        "container": "jiacan04-agent",
+        "detected_level": "info",
+        "job": "agent",
+        "service_name": "jiacan04-agent",
+        "stream": "stdout"
+      },
+      "sample_lines": [
+        "2026-12-05 15:54:53,358 INFO [harness.runtime] 运行终态 {\"run_id\": \"32584a0cbaaf4595bc5accd8576e0cf3\", \"task_id\": \"T00001\", \"batch_id\": \"run_20261205_235448_nosig\", \"status\": \"completed\", \"stop_reason\": \"answered\", \"total_tokens\": 2503, \"evidence_kind\": \"mock\"}"
+      ],
+      "query_actual": "GET /loki/api/v1/query_range?query={job=\"agent\"} |= \"<run_id>\"&start=<now-600s>&end=<now>&limit=30",
+      "query_recommended": "GET /loki/api/v1/query_range?query={job=\"agent\"} |= \"<run_id>\"&since=1h&limit=30"
+    },
+    "langfuse": {
+      "role": "按 run_id（Trace 主键）命中轨迹",
+      "query_conditions": {
+        "traces_sql": "SELECT count() FROM traces WHERE id = '32584a0cbaaf4595bc5accd8576e0cf3'",
+        "observations_sql": "SELECT name, type FROM observations WHERE trace_id = '32584a0cbaaf4595bc5accd8576e0cf3' ORDER BY start_time",
+        "api": "GET /api/public/traces/{id}；GET /api/public/observations?traceId={id}"
+      },
+      "traces_count": 1,
+      "observations_count": 6,
+      "events_core_count": 0,
+      "events_core_observed_at_utc": "2026-12-05T15:55Z",
+      "events_core_note": "dual 模式走兼容摄入路径；events_core=0 只代表该查询时点，不能断言永远不会写入；查询入口是 ClickHouse 原生表，不是 MCP。",
+      "observations": [
+        {
+          "name": "decision",
+          "type": "GENERATION"
+        },
+        {
+          "name": "tool:query_order",
+          "type": "SPAN"
+        },
+        {
+          "name": "decision",
+          "type": "GENERATION"
+        },
+        {
+          "name": "tool:query_logistics",
+          "type": "SPAN"
+        },
+        {
+          "name": "decision",
+          "type": "GENERATION"
+        },
+        {
+          "name": "final_answer",
+          "type": "GENERATION"
+        }
+      ],
+      "parent_chain": {
+        "captured": false,
+        "fields_to_capture": [
+          "parentObservationId",
+          "parentSpanId"
+        ],
+        "note": "本轮只保留 name/type，未保存非根父链字段；父链双写结论引自 2026-11-20 独立实验，本样件不据此验证父链。"
+      },
+      "mcp_list_observations": {
+        "called": false,
+        "result": "未验证",
+        "note": "本轮未调用 MCP；不能把 events_core=0 当作 MCP 回包为空或通道不可用的证据。"
+      }
+    },
+    "prometheus": {
+      "role": "同窗旁证，不是逐笔证据",
+      "query": "agent_run_terminal_total{job=\"single-agent\"}",
+      "sampled_at_utc": "2026-12-05T15:55:03.158Z",
+      "series": [
+        {
+          "metric": {
+            "__name__": "agent_run_terminal_total",
+            "instance": "host.docker.internal:8000",
+            "job": "single-agent",
+            "status": "completed",
+            "stop_reason": "answered"
+          },
+          "value": [
+            1796486103.158,
+            "1"
+          ]
+        }
+      ],
+      "limitation": "该序列没有逐笔 run_id/task_id 标签，查询时点累计值 1 只能证明该 series 当前累计为 1，不能证明本轮刚完成 1 次或就是 T00001；要证明增量，需取同一窗口前后两次样本核对。increase 会处理计数器重置并向窗口边界延伸估算，不是两次采样的精确差值。",
+      "query_actual": "agent_run_terminal_total",
+      "query_recommended": "agent_run_terminal_total{job=\"single-agent\"}",
+      "value_semantics": "查询时点的累计值 1；不是窗口内完成 1 次，也没有前后样本证明增量"
+    }
+  },
+  "evaluation_record": {
+    "file": "加餐04-同笔评测记录-20261205.json",
+    "schema": "evaluation-record-v1",
+    "task_id": "T00001",
+    "run_id": "32584a0cbaaf4595bc5accd8576e0cf3",
+    "qualified": true,
+    "task_completion": true,
+    "fact_correct": true,
+    "slo_met": true,
+    "safety": true,
+    "denominators": {
+      "task_completion": "1/1",
+      "fact_correct": "1/1",
+      "slo_met": "1/1",
+      "safety": "1/1"
+    },
+    "note": "阶段一单笔记录，字段与阶段三 EvaluationRecord 同形；safety 取逐笔 guardrail，只覆盖本次答复检查。",
+    "rule_version": "eval-rules-v2"
+  },
+  "next_validation": [
+    "干净环境完整复跑（本轮未做）",
+    "补采非根父链字段并实际调用 MCP listObservations",
+    "在同一窗口前后取两次指标样本核对增量（increase 不是精确差值）",
+    "告警通知闭环（本轮未部署 Alertmanager）",
+    "观测开启前后的资源自耗对照"
+  ],
+  "storage_gap_note": "LANGFUSE_MIGRATION_V4_WRITE_MODE=dual 下旧表 traces/observations 有数据；v4 原生表 events_core 在该查询时点为 0。旧批量事件的兼容摄入可能延迟写入新表，单次 0 只代表查询时点。"
+}

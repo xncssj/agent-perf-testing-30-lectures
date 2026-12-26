@@ -1,0 +1,152 @@
+# 告警规则：客服工单案例三阶段
+#
+# 阈值口径（课程 mock 环境）：
+# - 失败率：终态 status != completed 占比 > 5%（含 failed/timed_out/budget_exhausted/cancelled）
+# - 时延：E2E P90 > 8s（阶段一/二 settings 的 mock SLO=8000ms；阶段三 mock 双口径同值）
+#   换用真实模型时 SLO 变大（阶段三 real_model 口径 30s），阈值需同步调整。
+# - 在线：target 连续 2 分钟不可抓取
+groups:
+  - name: agent-case-alerts
+    rules:
+      - alert: StageServiceDown
+        expr: up{job=~"single-agent|multi-agent|workflow-rag"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "阶段服务不可抓取：{{ $labels.job }}"
+          description: "{{ $labels.job }} 的 /metrics 连续 2 分钟抓取失败，请确认服务已启动且端口与 prometheus.yml 一致。"
+
+      - alert: AgentRunFailureRateHigh
+        expr: |
+          sum by (job) (rate(agent_run_terminal_total{status!="completed"}[5m]))
+            / sum by (job) (rate(agent_run_terminal_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "运行失败率超 5%：{{ $labels.job }}"
+          description: "{{ $labels.job }} 最近 5 分钟非 completed 终态（failed/timed_out/budget_exhausted/cancelled）占比超过 5%。"
+
+      - alert: WorkflowRunFailureRateHigh
+        expr: |
+          sum by (job) (rate(workflow_run_terminal_total{status!="completed"}[5m]))
+            / sum by (job) (rate(workflow_run_terminal_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Workflow 运行失败率超 5%：{{ $labels.job }}"
+          description: "{{ $labels.job }} 最近 5 分钟非 completed 终态占比超过 5%。"
+
+      - alert: AgentE2ELatencyP90High
+        expr: |
+          histogram_quantile(0.9,
+            sum by (job, le) (rate(agent_e2e_latency_seconds_bucket[5m]))) > 8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "E2E P90 超过 8s：{{ $labels.job }}"
+          description: "{{ $labels.job }} 最近 5 分钟端到端耗时 P90 超过 mock 口径 SLO（8s）。"
+
+      - alert: WorkflowE2ELatencyP90High
+        expr: |
+          histogram_quantile(0.9,
+            sum by (job, le) (rate(workflow_e2e_latency_seconds_bucket[5m]))) > 8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Workflow E2E P90 超过 8s：{{ $labels.job }}"
+          description: "{{ $labels.job }} 最近 5 分钟端到端耗时 P90 超过 mock 口径 SLO（8s）。"
+
+  # 资源层告警（node_exporter / cAdvisor / mysqld_exporter / Actuator 指标）。
+  # 阈值为实验室口径：node/cAdvisor 指标仅云上实验室有（本机 macOS 不装），
+  # 因此本机组规则在本机大多处于无数据状态，属预期。
+  - name: lab-resource-alerts
+    rules:
+      - alert: NodeCpuHigh
+        expr: |
+          100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "节点 CPU 使用率超 85%：{{ $labels.instance }}"
+          description: "node_exporter 实例 {{ $labels.instance }} 持续 5 分钟 CPU 非 idle 超 85%；若为发压机（pt-control），该轮容量读数按纪律不成立。"
+
+      - alert: NodeMemoryHigh
+        expr: |
+          (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "节点内存使用率超 90%：{{ $labels.instance }}"
+          description: "{{ $labels.instance }} 可用内存占比跌破 10%，先确认是否观测栈（obs-stack）容器增长，再决定升配或重启。"
+
+      - alert: NodeDiskAlmostFull
+        expr: |
+          (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "节点磁盘使用率超 85%：{{ $labels.instance }} {{ $labels.mountpoint }}"
+          description: "{{ $labels.instance }} 挂载点 {{ $labels.mountpoint }} 空间持续紧张；证据与容器卷默认随运行层销毁，不建议在窗口内手工清理。"
+
+      - alert: LabExporterDown
+        expr: up{job=~"node-.*|cadvisor-.*|mysqld|java-service"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "监控采集器不可达：{{ $labels.job }} @ {{ $labels.instance }}"
+          description: "{{ $labels.job }} 连续 2 分钟抓取失败；该层指标出现盲区，先恢复采集器再解读同窗口的其他曲线。"
+
+  # Java 订单物流服务（java-service）应用层告警。
+  # 时延/错误率阈值为实验室参考口径（首个压测窗口后复核）；该服务当前未承载压测链路流量
+  # （Agent 直读快照库），接口/业务/日志序列在无流量窗口无数据、告警不触发，属预期（无数据≠零）。
+  - name: java-service-alerts
+    rules:
+      - alert: JavaServiceHttp5xxRatioHigh
+        expr: |
+          sum by (job) (rate(http_server_requests_seconds_count{job="java-service",status=~"5.."}[5m]))
+            / sum by (job) (rate(http_server_requests_seconds_count{job="java-service"}[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Java 服务 5xx 占比超 1%：{{ $labels.job }}"
+          description: "{{ $labels.job }} 最近 5 分钟 HTTP 5xx 请求占比超过 1%；结合同看板「查询未命中」面板区分业务失败口径（业务失败是 HTTP 200，不计入本告警）。"
+
+      - alert: JavaServiceP95LatencyHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, job) (rate(http_server_requests_seconds_bucket{job="java-service"}[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Java 服务接口 P95 超 1s：{{ $labels.job }}"
+          description: "{{ $labels.job }} 最近 5 分钟接口时延 P95 超过 1s（该服务为轻量 DB 直查型接口，正常 P95 应在百毫秒级）；先看 GC 暂停与 HikariCP pending 面板归因。"
+
+      - alert: JavaLogErrorSpike
+        expr: sum by (job) (rate(logback_events_total{job="java-service",level="error"}[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Java 服务 ERROR 日志速率异常：{{ $labels.job }}"
+          description: "{{ $labels.job }} error 级日志持续超过每秒 0.5 条（即约每 2 秒 1 条）；到 Grafana「Java 订单物流服务」看板的 Loki 日志面板看具体异常栈。"
+
+      - alert: JavaOrdersPendingBacklog
+        expr: order_logistics_orders_pending{job="java-service"} > 500
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Java 服务 pending 订单积压：{{ $labels.job }}"
+          description: "在库 pending 订单存量超过 500 且持续 10 分钟（阈值参考值，业务接入后按建单速率复核）；订单只进不出的前瞻信号。"

@@ -1,0 +1,53 @@
+# Promtail 采集配置：经 Docker socket 发现本机容器，采集 stdout 推送 Loki。
+# 本机与云端观测环境共用这一份文件，差异全部经环境变量注入，
+# 启动命令必须带 -config.expand-env=true：
+#   LOKI_URL  push 目标：本机 http://loki:3100；云端观测机按环境注入内网地址
+#
+# 采集口径：按 compose 服务名白名单（不受 compose 项目名影响，跨机稳定），
+# 覆盖案例业务容器（cs-agent / cs-gateway / order-logistics 三套编排）与监控栈自身，
+# 排除 Langfuse 六容器（langfuse-web/langfuse-worker/postgres/clickhouse/minio/redis）。
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /positions/positions.yaml
+
+clients:
+  - url: ${LOKI_URL}/loki/api/v1/push
+
+scrape_configs:
+  - job_name: docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 15s
+    relabel_configs:
+      # 服务名白名单：只保留案例与监控栈容器
+      - source_labels: ["__meta_docker_container_label_com_docker_compose_service"]
+        regex: "^(java-service|order-logistics|mysql|mysqld-exporter|agent|agent-multi|agent-workflow|frontend|frontend-multi|frontend-workflow|gateway|auth|prometheus|grafana|cadvisor|loki|promtail)$"
+        action: keep
+      # job ← compose 服务名（java-service 容器即 job="java-service"，与 Prometheus 抓取 job 名天然一致）
+      - source_labels: ["__meta_docker_container_label_com_docker_compose_service"]
+        target_label: job
+      - source_labels: ["__meta_docker_container_name"]
+        regex: "/(.*)"
+        target_label: container
+      - source_labels: ["__meta_docker_container_label_com_docker_compose_project"]
+        target_label: compose_project
+      - source_labels: ["__meta_docker_container_log_stream"]
+        target_label: stream
+    pipeline_stages:
+      # Java 服务竖线分隔格式（logback-spring.xml）：
+      # 2026-09-25 10:00:00.000|INFO |main|c.e.o.X|消息 —— 提取 level 打标签；
+      # 不匹配的行（Python 服务的 uvicorn 纯文本等）原样透传、不打 level 标签。
+      # 表达式用 YAML 单引号：反斜杠按字面进入正则（Go promtail 对双引号内 \d 类转义报 unknown escape）
+      - regex:
+          expression: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\|(?P<level>[A-Z]+)\s*\|'
+      # Nginx 访问日志（公网网关 log_format main，书稿口径）：提取 HTTP 状态码打低基数
+      # 标签，供网关看板按状态码聚合；Java 竖线行、uvicorn 纯文本行与 nginx error.log
+      # 行不匹配该形态，无 status 标签、原样透传。
+      - regex:
+          expression: '^\S+ - \S+ \[[^\]]+\] "[A-Z]+ \S+ [^"]*" (?P<status>\d{3}) '
+      - labels:
+          level:
+          status:

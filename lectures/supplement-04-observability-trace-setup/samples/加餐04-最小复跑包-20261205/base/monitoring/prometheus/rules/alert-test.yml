@@ -1,0 +1,36 @@
+# promtool 告警仿真夹具：只覆盖 StageServiceDown。
+#
+# 用法（在 rules 目录）：
+#   promtool check rules agent-alerts.yml
+#   promtool test rules alert-test.yml
+#
+# 本夹具构造一条 up=0 的序列，验证 for: 2m 的“未 firing → firing”边界与
+# summary/description 模板渲染；promtool 不断言 pending，pending 需运行时查 state。
+# 其余 12 条规则没有逐条仿真。
+rule_files:
+  - agent-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="single-agent",instance="host.docker.internal:8000"}'
+        values: '0x10'
+    alert_rule_test:
+      # 1 分钟时尚未 firing；promtool 只断言 firing，pending 状态
+      # 需在运行时查规则的 state 或 /api/v1/rules。
+      - eval_time: 1m
+        alertname: StageServiceDown
+        exp_alerts: []
+      # 3 分钟时已满足 for: 2m，告警触发
+      - eval_time: 3m
+        alertname: StageServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: single-agent
+              instance: host.docker.internal:8000
+            exp_annotations:
+              summary: "阶段服务不可抓取：single-agent"
+              description: "single-agent 的 /metrics 连续 2 分钟抓取失败，请确认服务已启动且端口与 prometheus.yml 一致。"
