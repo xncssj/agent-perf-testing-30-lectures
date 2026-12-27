@@ -19,7 +19,11 @@
 | `app/frontend/` | 三阶段共享 Vue 3 前端 |
 | `app/java-order-logistics/` | 订单与物流 Java 微服务 |
 | `testing/k6-suite/` | 三阶段共用 k6 场景、判定、看板与自测 |
+| `testing/performance-test/tools/` | 交接包静态校验器（`pt_handoff_check.py`） |
+| `testing/performance-test/reports/` | 阶段一真实模型基准归档窗口包样例 |
+| `testing/evidence/124031-20261014-v12-real1-b0/` | 阶段一真实模型基准证据包导航 |
 | `testing/test-data/` | 245 条合成工单、订单/物流快照与知识库 |
+| `ops/tools/ops-mcp/` | 只读 MCP 工具层说明、操作审批矩阵与 Loki 只读查询服务 |
 | `docker-compose.yml` | MySQL、Java 服务、三阶段 Agent 与前端编排 |
 
 ## Docker Compose 快速开始
@@ -93,4 +97,4 @@ bash testing/k6-suite/run-scenario.sh 1 b0 -e ITERS=2 -e WARMUP=0
 
 ## 边界
 
-本公开包不包含云上部署脚本、Terraform、运维台账、原始压测证据、账单截图、内部规格包和逐轮实验记录。案例结论、分析底稿与证据边界以专栏正文和各讲配套资料为准。
+本公开包不包含云上部署脚本、Terraform、运维台账、完整原始压测产物、账单截图、内部规格包和逐轮实验记录；窗口包与证据包导航只作字段和引用关系示例。案例结论、分析底稿与证据边界以专栏正文和各讲配套资料为准。

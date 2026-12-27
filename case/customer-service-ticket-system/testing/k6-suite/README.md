@@ -11,7 +11,7 @@ k6-suite/
 ├── scenarios/           # b0 / c1 / s1 / e1 / e2 / calib 场景工厂
 ├── stages/              # 三阶段请求体、视图与判定适配
 ├── lib/                 # 配置、请求、判定、分段、看板与摘要
-└── orchestrator/        # run-isolated.sh、verify-run.py、verify-evidence.py
+└── orchestrator/        # run-isolated.sh、verify-run.py、verify-evidence.py、package-evidence.py
 ```
 
 ## 前置
