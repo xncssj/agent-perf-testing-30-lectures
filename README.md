@@ -19,7 +19,7 @@
 |------|------|
 | 课程系列 | 《Agent 性能测试实战30讲》：开篇词 + 导学 + 直播回放 + 30 讲正文 + 结束语，共 33 讲，[已上架极客时间](https://time.geekbang.org/column/intro/101193401?tab=intro) |
 | 课程讲师 | 高楼 · 盾山科技 CEO，7DGroup 创始人 |
-| 更新节奏 | 连载中，每周一 / 三 / 五更新，已更新 29 / 33 讲 + 直播回放（状态详见下方课程篇目） |
+| 更新节奏 | 连载中，每周一 / 三 / 五更新，已更新 30 / 33 讲 + 直播回放（状态详见下方课程篇目） |
 | 课程定位 | 面向测试 / 性能 / 测试开发工程师、Agent 开发工程师、运维工程师与技术管理者的项目实战课：从性能需求到上线验收，用 RESAR 七步法完整做完一个 Agent 性能项目 |
 | 贯穿案例 | 一个客服工单系统 + 两次架构升级：Single Agent → Multi-Agent → Workflow/Flow + RAG，业务为「查询并答复指定订单的配送进度」 |
 | 核心指标 | TTFT、TPOT、Goodput（有效吞吐）、成功业务成本与四级业务判定（请求成功 / 流程完成 / 业务完成 / 结果合格） |
@@ -111,7 +111,7 @@
 | [26](lectures/26-evidence-chain-platform/) | [压测、追踪和评测数据怎样串成证据链，什么时候值得建平台？](https://time.geekbang.org/column/article/1046977) | 第六章 工具选择与平台建设 | ✅ 已更新 |
 | [27](lectures/27-kickoff-ten-pitfalls/) | [开工前最容易踩的十大坑，哪些必须提前避开？](https://time.geekbang.org/column/article/1048048) | 第七章 项目落地与演进 | ✅ 已更新 |
 | [28](lectures/28-two-week-mvp/) | [两周完成 1.0 版 Agent 性能测试 MVP](https://time.geekbang.org/column/article/1049206) | 第七章 项目落地与演进 | ✅ 已更新 |
-| [29](lectures/29-release-acceptance/) | 准备上线了，如何完成一次可信的性能与稳定性验收 | 第七章 项目落地与演进 | 未更新 |
+| [29](lectures/29-release-acceptance/) | [准备上线了，如何完成一次可信的性能与稳定性验收](https://time.geekbang.org/column/article/1049410) | 第七章 项目落地与演进 | ✅ 已更新 |
 | [30](lectures/30-evolution-roadmap/) | 运行三个月，如何制定从脚本到门禁和平台的演进路线 | 第七章 项目落地与演进 | 未更新 |
 | [结束语](lectures/31-closing-capabilities/) | 工具会变，如何沉淀不会过时的项目能力 | 结语 | 未更新 |
 
